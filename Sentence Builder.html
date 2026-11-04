@@ -1,0 +1,256 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Sentence Builder</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* Layout: one narrow working column; a step bar for the four tasks; one item at a time, like a worksheet card. */
+:root{
+  --bg:#F5F3EC; --surface:#FBFAF6; --fg:#1C2126; --muted:#5B6267; --line:#D9D4C8; --chip:#E6E2D8;
+  --ink:#1A1F24; --on-ink:#F5F3EC;
+  --subj:#2F5D8C; --verb:#A9541B; --obj:#6B4E9B;
+  --good:#2E6B45; --good-bg:#E3EFE6; --bad:#9A3324; --bad-bg:#F5E3DF;
+  --display:"Libre Baskerville", Georgia, serif;
+  --body:"DM Sans", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15191D; --surface:#1F2429; --fg:#ECEAE3; --muted:#A3A9AD; --line:#353B41; --chip:#2A3036;
+  --ink:#ECEAE3; --on-ink:#15191D;
+  --subj:#8FB4DB; --verb:#F0A46B; --obj:#C3B1E1;
+  --good:#7CC49A; --good-bg:#1E3127; --bad:#F08A7A; --bad-bg:#3A2320; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15191D; --surface:#1F2429; --fg:#ECEAE3; --muted:#A3A9AD; --line:#353B41; --chip:#2A3036;
+  --ink:#ECEAE3; --on-ink:#15191D;
+  --subj:#8FB4DB; --verb:#F0A46B; --obj:#C3B1E1;
+  --good:#7CC49A; --good-bg:#1E3127; --bad:#F08A7A; --bad-bg:#3A2320; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));display:flex;flex-direction:column;gap:24px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,6vw,44px);line-height:1.12;margin:6px 0 8px;text-wrap:balance}
+.intro{margin:0;color:var(--muted);max-width:60ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin-top:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;display:inline-block}
+.k-s{background:var(--subj)}.k-v{background:var(--verb)}.k-o{background:var(--obj)}.k-x{border:2px dotted var(--muted)}
+
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.step{font:inherit;text-align:left;background:transparent;color:var(--muted);border:0;border-top:3px solid var(--line);padding:10px 2px 0;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
+.step b{font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.step span{font-family:var(--display);font-size:16px;color:var(--fg)}
+.step small{font-size:13px;font-variant-numeric:tabular-nums}
+.step[aria-current="true"]{border-top-color:var(--fg);color:var(--fg)}
+.step:focus-visible,.btn:focus-visible,.tile:focus-visible,.opt:focus-visible,textarea:focus-visible{outline:2px solid var(--subj);outline-offset:2px}
+
+/* Card */
+.card{background:var(--surface);border:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:18px}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.card h2{font-family:var(--display);font-weight:400;font-size:22px;margin:0}
+.count{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.instr{margin:0;color:var(--muted)}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dot{width:22px;height:5px;background:var(--line)}
+.dot.ok{background:var(--good)}.dot.no{background:var(--bad)}.dot.now{background:var(--fg)}
+
+/* Build */
+.answer{min-height:64px;border:1px dashed var(--muted);padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.answer:empty::before{content:"Tap the pieces in the right order";color:var(--muted);font-size:15px}
+.bank{display:flex;flex-wrap:wrap;gap:8px;min-height:48px}
+.tile{font:inherit;font-size:17px;padding:9px 14px;background:var(--bg);color:var(--fg);border:1px solid var(--line);cursor:pointer}
+.tile:hover{border-color:var(--fg)}
+.answer .tile{background:var(--chip)}
+.result{font-family:var(--display);font-size:clamp(20px,4vw,26px);line-height:1.5;margin:0}
+.r-s{color:var(--subj);font-weight:700}.r-v{color:var(--verb);font-weight:700}.r-o{color:var(--obj);font-weight:700}.r-x{text-decoration:underline dotted;text-underline-offset:5px}
+
+/* Choices */
+.sentence{font-family:var(--display);font-size:clamp(19px,3.6vw,24px);line-height:1.55;margin:0}
+.gap{display:inline-block;min-width:110px;border-bottom:2px solid var(--fg);text-align:center;font-weight:700}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.opts.wide{grid-template-columns:1fr}
+.opt{font:inherit;font-size:16px;text-align:left;padding:12px 14px;background:var(--bg);color:var(--fg);border:1px solid var(--line);cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--fg)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.wrongline{font-family:var(--display);font-size:clamp(18px,3.4vw,22px);margin:0;color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px}
+
+/* Feedback */
+.fb{padding:12px 14px;border-left:4px solid;margin:0}
+.fb.ok{border-color:var(--good);background:var(--good-bg)}
+.fb.no{border-color:var(--bad);background:var(--bad-bg)}
+.fb b{display:block;margin-bottom:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-weight:600;font-size:15px;padding:10px 18px;border:1px solid var(--fg);background:transparent;color:var(--fg);cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.spacer{flex:1}
+
+/* Write */
+textarea{width:100%;min-height:140px;font:inherit;font-size:17px;line-height:1.5;padding:12px;background:var(--bg);color:var(--fg);border:1px solid var(--line);resize:vertical}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.checks li{display:flex;gap:10px;align-items:baseline}
+.mark{flex:none;width:58px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.checks li.done .mark{color:var(--good)}
+.wc{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.example{margin:0;font-family:var(--display);font-size:18px;line-height:1.6}
+
+/* Summary */
+.summary{border-top:3px solid var(--fg);padding-top:16px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:baseline}
+.big{font-family:var(--display);font-size:40px;font-variant-numeric:tabular-nums}
+@media (max-width:520px){.steps span{font-size:14px}.card{padding:18px}}
+@media (prefers-reduced-motion:no-preference){.fb,.result{animation:in .25s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}}
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">English · Writing skills</p>
+    <h1>Sentence Builder</h1>
+    <p class="intro">Four short tasks set in an office: put sentences in order, connect ideas, fix mistakes and write your own. The colours show the parts of each sentence.</p>
+    <div class="legend" aria-label="Colour code">
+      <span><i class="k-s"></i>Subject</span>
+      <span><i class="k-v"></i>Verb</span>
+      <span><i class="k-o"></i>Object</span>
+      <span><i class="k-x"></i>Extra: how, where, when</span>
+    </div>
+  </header>
+
+  <nav class="steps" id="steps" aria-label="Tasks"></nav>
+  <main id="view"></main>
+  <section class="summary" id="summary" aria-live="polite"></section>
+</div>
+
+<script>
+const BUILD=[
+ {p:[["the manager","s"],["called","v"],["the buyer","o"],["yesterday","x"]],alt:[[3,0,1,2]],end:".",hint:"Start with who did it, then the action."},
+ {p:[["our company","s"],["opened","v"],["a new branch","o"],["in Madrid","x"],["last year","x"]],alt:[[4,0,1,2,3]],end:".",hint:"Place (where?) comes before time (when?)."},
+ {p:[["she","s"],["organised","v"],["the meeting","o"],["very carefully","x"]],alt:[],end:".",hint:"The verb and its object stay together. How? goes after them."},
+ {p:[["the shareholders","s"],["approved","v"],["the budget","o"],["on Monday","x"]],alt:[[3,0,1,2]],end:".",hint:"Subject + verb + object, then when."},
+ {p:[["I","s"],["sent","v"],["the forecast","o"],["to the Sales department","x"],["this morning","x"]],alt:[[4,0,1,2,3]],end:".",hint:"Where (to the department) goes before when (this morning)."},
+ {p:[["we","s"],["will hire","v"],["two new assistants","o"],["next month","x"]],alt:[[3,0,1,2]],end:".",hint:"Who? Will do what? Whom? When?"},
+ {p:[["did","v"],["the headhunter","s"],["call","v"],["you","o"]],alt:[],end:"?",hint:"In a question, did comes before the subject."},
+ {p:[["the customer service team","s"],["answers","v"],["emails","o"],["every day","x"]],alt:[[3,0,1,2]],end:".",hint:"Frequency expressions like every day usually go at the end."}
+];
+const CONNECT=[
+ {a:"The meeting was very long,",b:"we didn’t reach an agreement.",o:["but","because","so","although"],k:0,why:"But shows contrast: a long meeting, and still no agreement."},
+ {a:"We couldn’t afford the new office",b:"the budget was too small.",o:["so","because","however","and"],k:1,why:"Because gives the reason: the budget was too small."},
+ {a:"",b:"the forecast was bad, the shareholders were happy.",o:["Because","So","Although","And"],k:2,why:"Although joins two ideas that contrast inside one sentence."},
+ {a:"Sales went up in March.",b:"they fell in April.",o:["However,","Because","So","Although"],k:0,why:"However starts a new sentence to show contrast, and takes a comma."},
+ {a:"The buyer liked our offer,",b:"she signed the deal.",o:["but","although","so","because"],k:2,why:"So shows the result: she liked it, and as a result she signed."},
+ {a:"I called the managing director,",b:"I left her a message.",o:["because","and","although","however"],k:1,why:"And simply adds the next action."}
+];
+const FIX=[
+ {w:"The director work in the Sales department.",o:["The director works in the Sales department.","The director working in the Sales department.","The director in the Sales department work."],k:0,type:"Subject–verb agreement",why:"He / she / it in the present simple needs -s: works."},
+ {w:"Because the client was angry.",o:["Because the client was angry, and.","The manager called back because the client was angry.","The client because was angry."],k:1,type:"Fragment",why:"A because-clause can’t stand alone. Add a main clause."},
+ {w:"I called the buyer she didn’t answer.",o:["I called the buyer, she didn’t answer.","I called the buyer she didn’t, answer.","I called the buyer, but she didn’t answer."],k:2,type:"Run-on sentence",why:"Two sentences need a connector or a full stop. A comma alone is not enough."},
+ {w:"He sent yesterday the email.",o:["He sent the email yesterday.","He yesterday sent the email.","Sent he the email yesterday."],k:0,type:"Word order",why:"Verb + object stay together. Time goes at the end (or the start)."},
+ {w:"The contract was signed by the partners.",o:["The partners was signed the contract.","The partners signed the contract.","Signed the contract the partners."],k:1,type:"Passive → active",why:"Put who does the action first. It is shorter and clearer."},
+ {w:"Works in Human Resources.",o:["She works in Human Resources.","Is working in Human Resources.","In Human Resources works."],k:0,type:"Missing subject",why:"English sentences always need a subject."}
+];
+const CONNECTORS=["and","but","so","because","although","however","when","while","then","after","before","finally","also","as a result","for example"];
+const TIME=["yesterday","today","tomorrow","last","next","this morning","this afternoon","in the morning","in the afternoon","on monday","on tuesday","on wednesday","on thursday","on friday","ago","at ","then","after","before","later","finally","suddenly","every day","soon","first"];
+const VOCAB=["afford","deal","entrepreneur","agreement","brand","branch","business","buyer","budget","company","department","goal","headhunter","forecast","interview","market","office","opportunity","partner","retail","schedule","shareholder","video conference","wholesale","administration","organization chart","accounts","customer service","human resources","managing director","production","purchasing","public relations","sales","research","full time","part time","leave","quit","dismiss","hire","hired","resign","hold on","held on","quotation","point of view","agree"];
+
+const S={task:0, idx:[0,0,0], res:[Array(8).fill(null),Array(6).fill(null),Array(6).fill(null)], build:null, text:""};
+const TASKS=[{n:"Task 1",t:"Build it",total:8},{n:"Task 2",t:"Connect it",total:6},{n:"Task 3",t:"Fix it",total:6},{n:"Task 4",t:"Write it",total:0}];
+const $=s=>document.querySelector(s);
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const score=i=>S.res[i].filter(x=>x===true).length;
+
+function shuffle(n){let a;do{a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}while(a.every((v,i)=>v===i));return a}
+
+function steps(){
+  $("#steps").innerHTML=TASKS.map((t,i)=>`<button class="step" data-i="${i}" aria-current="${S.task===i}"><b>${t.n}</b><span>${t.t}</span><small>${t.total?`${score(i)} / ${t.total}`:(wordCount(S.text)?wordCount(S.text)+" words":"Free writing")}</small></button>`).join("");
+  document.querySelectorAll(".step").forEach(b=>b.onclick=()=>{S.task=+b.dataset.i;render()});
+}
+function dots(i){const cur=S.idx[i];return `<div class="dots" aria-hidden="true">${S.res[i].map((r,j)=>`<span class="dot ${r===true?"ok":r===false?"no":j===cur?"now":""}"></span>`).join("")}</div>`}
+function head(i,instr){const t=TASKS[i];const n=S.res[i].length;const c=Math.min(S.idx[i]+1,n);
+  return `<div class="card-head"><h2>${t.t}</h2><span class="count">${S.idx[i]>=n?"Finished":`Sentence ${c} of ${n}`} · score ${score(i)}</span></div><p class="instr">${instr}</p>${dots(i)}`}
+function finished(i,next){return `<p class="fb ok"><b>Task finished: ${score(i)} / ${S.res[i].length}</b>Red marks show the ones to look at again.</p><div class="row"><button class="btn" id="again">Try this task again</button><span class="spacer"></span><button class="btn primary" id="go">${next}</button></div>`}
+function bindFinished(i){$("#again").onclick=()=>{S.idx[i]=0;S.res[i]=S.res[i].map(()=>null);if(i===0)S.build=null;render()};$("#go").onclick=()=>{S.task=i+1;render()}}
+
+function colored(item,order){return order.map((k,n)=>{const [w,r]=item.p[k];return `<span class="r-${r}">${esc(n===0?cap(w):w)}</span>`}).join(" ")+item.end}
+
+function renderBuild(){
+  const i=0,v=$("#view");
+  if(S.idx[0]>=BUILD.length){v.innerHTML=`<div class="card">${head(0,"Tap the pieces to make a correct sentence.")}${finished(0,"Next: Connect it")}</div>`;bindFinished(0);return}
+  const item=BUILD[S.idx[0]];
+  if(!S.build||S.build.item!==S.idx[0])S.build={item:S.idx[0],bank:shuffle(item.p.length),placed:[],tries:0,done:false,shown:false,fb:""};
+  const b=S.build;
+  v.innerHTML=`<div class="card">${head(0,"Tap the pieces to make a correct sentence. Tap a piece in the line to send it back.")}
+   ${b.done?`<p class="result">${colored(item,b.placed)}</p>`:`<div class="answer" id="ans" aria-label="Your sentence">${b.placed.map(k=>`<button class="tile" data-k="${k}">${esc(item.p[k][0])}</button>`).join("")}</div>
+   <div class="bank" aria-label="Pieces">${b.bank.filter(k=>!b.placed.includes(k)).map(k=>`<button class="tile" data-k="${k}">${esc(item.p[k][0])}</button>`).join("")}</div>`}
+   ${b.fb}
+   <div class="row">${b.done?`<span class="spacer"></span><button class="btn primary" id="next">Next sentence</button>`:`<button class="btn" id="clear" ${b.placed.length?"":"disabled"}>Clear</button>${b.tries>0?`<button class="btn" id="show">Show answer</button>`:""}<span class="spacer"></span><button class="btn primary" id="check" ${b.placed.length===item.p.length?"":"disabled"}>Check</button>`}</div></div>`;
+  if(!b.done){
+    v.querySelectorAll(".bank .tile").forEach(t=>t.onclick=()=>{b.placed.push(+t.dataset.k);b.fb="";renderBuild()});
+    v.querySelectorAll(".answer .tile").forEach(t=>t.onclick=()=>{b.placed=b.placed.filter(k=>k!==+t.dataset.k);b.fb="";renderBuild()});
+    $("#clear").onclick=()=>{b.placed=[];b.fb="";renderBuild()};
+    if($("#show"))$("#show").onclick=()=>{b.placed=item.p.map((_,k)=>k);b.done=true;S.res[0][S.idx[0]]=false;b.fb=`<p class="fb no"><b>Here is the answer.</b>${esc(item.hint)}</p>`;steps();renderBuild()};
+    $("#check").onclick=()=>{
+      const ok=[item.p.map((_,k)=>k),...item.alt].some(o=>o.join()===b.placed.join());
+      if(ok){b.done=true;if(S.res[0][S.idx[0]]===null)S.res[0][S.idx[0]]=b.tries===0;b.fb=`<p class="fb ok"><b>${b.tries===0?"Correct!":"Correct now."}</b>Subject, then verb, then object${item.p.some(x=>x[1]==="x")?", then the extra information":""}.</p>`}
+      else{b.tries++;S.res[0][S.idx[0]]=false;b.fb=`<p class="fb no"><b>Not yet. Try again.</b>${esc(item.hint)}</p>`}
+      steps();renderBuild()};
+  } else $("#next").onclick=()=>{S.idx[0]++;S.build=null;render()};
+}
+
+function renderChoice(i){
+  const data=i===1?CONNECT:FIX, v=$("#view");
+  const instr=i===1?"Choose the connector that makes sense.":"Each sentence has a mistake. Choose the correct version.";
+  if(S.idx[i]>=data.length){v.innerHTML=`<div class="card">${head(i,instr)}${finished(i,i===1?"Next: Fix it":"Next: Write it")}</div>`;bindFinished(i);return}
+  const it=data[S.idx[i]], ans=S.res[i][S.idx[i]], picked=S.pick;
+  const answered=ans!==null;
+  const q=i===1
+    ?`<p class="sentence">${esc(it.a)} <span class="gap">${answered?esc(it.o[it.k]):"______"}</span> ${esc(it.b)}</p>`
+    :`<p class="wrongline">${esc(it.w)}</p>`;
+  const fb=!answered?"":`<p class="fb ${ans?"ok":"no"}"><b>${ans?"Correct!":"Not quite."}${i===2?" "+esc(it.type)+".":""}</b>${esc(it.why)}</p>`;
+  v.innerHTML=`<div class="card">${head(i,instr)}${q}
+   <div class="opts ${i===2?"wide":""}">${it.o.map((o,n)=>`<button class="opt ${answered&&n===it.k?"right":""} ${answered&&n===picked&&n!==it.k?"wrong":""}" data-n="${n}" ${answered?"disabled":""}>${esc(o)}</button>`).join("")}</div>
+   ${fb}${answered?`<div class="row"><span class="spacer"></span><button class="btn primary" id="next">${S.idx[i]+1<data.length?"Next sentence":"See score"}</button></div>`:""}</div>`;
+  if(!answered)v.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{S.pick=+b.dataset.n;S.res[i][S.idx[i]]=S.pick===it.k;steps();renderChoice(i)});
+  else $("#next").onclick=()=>{S.idx[i]++;S.pick=null;render()};
+}
+
+function wordCount(t){return (t.trim().match(/[A-Za-z’']+/g)||[]).length}
+function renderWrite(){
+  const v=$("#view");
+  v.innerHTML=`<div class="card"><div class="card-head"><h2>Write it</h2><span class="count" id="wc"></span></div>
+   <p class="instr">Upgrade this simple sentence into a short story (2–3 sentences). Add who, where and when, use a connector and at least one word from the vocabulary list.</p>
+   <p class="sentence">I had a meeting.</p>
+   <label for="txt" class="eyebrow">Your version</label>
+   <textarea id="txt" placeholder="Last Monday I had a long meeting with…">${esc(S.text)}</textarea>
+   <ul class="checks" id="checks" aria-live="polite"></ul>
+   <div class="row"><button class="btn" id="ex">Show an example</button></div>
+   <p class="example" id="exbox" hidden><span class="r-x">Last Monday</span>, <span class="r-s">I</span> <span class="r-v">had</span> <span class="r-o">a long meeting</span> <span class="r-x">with the Sales department</span>. We needed a new <b>budget</b>, <u>but</u> the <b>forecast</b> was bad. <u>Finally</u>, the <b>managing director</b> agreed to hire two part-time assistants.</p></div>`;
+  const ta=$("#txt");
+  const upd=()=>{S.text=ta.value;const t=" "+S.text.toLowerCase()+" ";const wc=wordCount(S.text);
+    const has=l=>l.some(w=>new RegExp("(^|[^a-z])"+w.trim().replace(/ /g,"\\s+")+(w.endsWith(" ")?"\\s*\\d":"")+"([^a-z]|$)").test(t));
+    const sentences=(S.text.match(/[.!?](\s|$)/g)||[]).length;
+    const c=[
+      [wc>=25,`At least 25 words (${wc} now)`],
+      [sentences>=2,"Two or more sentences, each ending with . ! or ?"],
+      [/^\s*[A-Z]/.test(S.text),"Starts with a capital letter"],
+      [has(CONNECTORS),"Uses a connector: and, but, so, because, although, however…"],
+      [has(TIME),"Includes a time expression: last Monday, at 9, then, finally…"],
+      [has(VOCAB.filter(w=>w!=="meeting")),"Uses a word from the company vocabulary (not meeting)"]
+    ];
+    $("#checks").innerHTML=c.map(([ok,l])=>`<li class="${ok?"done":""}"><span class="mark">${ok?"Done":"To do"}</span><span>${l}</span></li>`).join("");
+    $("#wc").textContent=`${c.filter(x=>x[0]).length} of ${c.length} checks done`;steps()};
+  ta.oninput=upd;upd();
+  $("#ex").onclick=()=>{const e=$("#exbox");e.hidden=!e.hidden;$("#ex").textContent=e.hidden?"Show an example":"Hide the example"};
+}
+
+function summary(){
+  const tot=score(0)+score(1)+score(2), all=S.res.flat().every(x=>x!==null);
+  $("#summary").innerHTML=`<div><p class="eyebrow">Total score</p><span class="big">${tot} / 20</span></div><p class="instr" style="flex:1;min-width:220px;margin:0">${all?(tot>=16?"Great work. Now use these patterns in your story.":tot>=10?"Good. Look again at the red marks and try those tasks once more.":"Go back to the presentation and try the tasks again."):"Your score counts first tries in tasks 1–3."}</p><button class="btn" id="reset">Start again</button>`;
+  $("#reset").onclick=()=>{S.idx=[0,0,0];S.res=S.res.map(r=>r.map(()=>null));S.build=null;S.pick=null;S.text="";S.task=0;render()};
+}
+function render(){steps();[renderBuild,()=>renderChoice(1),()=>renderChoice(2),renderWrite][S.task]();summary()}
+render();
+</script>
+
+</body></html>
