@@ -118,3 +118,8 @@ footer .wrap { display: flex; justify-content: space-between; gap: 12px; flex-wr
   .step img { border-right: 0; border-bottom: 2px solid var(--ink); height: auto; aspect-ratio: 3 / 2; min-height: 0; }
   .rubrics { grid-template-columns: 1fr; }
 }
+.step.noimg { grid-template-columns: 1fr; }
+.rtab { width: 100%; border-collapse: collapse; }
+.rtab th { text-align: left; font-family: var(--head); font-size: 14px; border-bottom: 2px solid var(--ink); padding: 8px 6px; }
+.rtab td { padding: 9px 6px; border-bottom: 1px solid var(--line); }
+.rtab td:last-child, .rtab th:last-child { text-align: right; font-family: var(--head); font-weight: 700; }
